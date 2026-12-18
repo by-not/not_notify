@@ -1,5 +1,7 @@
 # not_notify
 
+[Guide (ES)](docs/Guia.md) · [Changes (ES)](docs/Cambios.md)
+
 > **Language:** English | [Español](README.es.md)
 
 A modular, slot-based visual notification HUD library for **SA-MP** and **open.mp** featuring 5 independent screen channels.
@@ -43,3 +45,7 @@ DestroyNotify(playerid, id);
 ## License
 
 Released under the [MIT License](LICENSE).
+
+## Configuration and compatibility
+
+All five groups update text in place when height is unchanged. Expiry callbacks identify each slot generation. Set MAX_WIDTH_MESSAGE to adjust wrapping or define NOTIFY_PLAY_SOUND to use a PlayerPlaySound-compatible function.

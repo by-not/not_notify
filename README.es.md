@@ -1,5 +1,7 @@
 # not_notify
 
+[Guía de uso](docs/Guia.md) · [Cambios frente a la versión anterior](docs/Cambios.md)
+
 > **Idioma:** [English](README.md) | Español
 
 Librería modular de notificaciones visuales en pantalla para **SA-MP** y **open.mp** con 5 canales independientes basados en slots y timers.
@@ -43,3 +45,7 @@ DestroyNotify(playerid, id);
 ## Licencia
 
 Distribuido bajo la [Licencia MIT](LICENSE).
+
+## Configuración y compatibilidad
+
+Los cinco grupos actualizan solo las cadenas cuando se conserva la altura. Los temporizadores comprueban la generación del aviso para no borrar un reemplazo. MAX_WIDTH_MESSAGE configura el ancho para calcular líneas. NOTIFY_PLAY_SOUND permite delegar en una función con la firma de PlayerPlaySound.

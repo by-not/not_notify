@@ -68,6 +68,10 @@
 
 #include <a_samp>
 
+#if !defined NOTIFY_PLAY_SOUND
+	#define NOTIFY_PLAY_SOUND PlayerPlaySound
+#endif
+
 #if defined NOT_NOTIFY_DEBUG
 	#tryinclude <textdraw-streamer>
 #endif
@@ -116,7 +120,9 @@
 	#if !defined MAX_NORMAL_NOTIFY
 		#error "define the maximum number of notifications to show -> (#define MAX_NORMAL_NOTIFY [value])"
 	#endif
-	#define MAX_WIDTH_MESSAGE			(775)	// Ancho maximo del mensaje (en pixels, 805 es el ancho de la pantalla)
+	#if !defined MAX_WIDTH_MESSAGE
+		#define MAX_WIDTH_MESSAGE (775)
+	#endif
 	#if !defined MAX_LENGTH_ICON
 		#define MAX_LENGTH_ICON (32)
 	#endif
@@ -412,42 +418,61 @@ stock GetTextDrawCharacterWidth(character, font, bool:proportional = true) {
 
 static stock GetMessageLineCount(const message[], font = FONT_TEXT_NOTIFY, bool:proportional = PROPORTIONAL_TEXT_NOTIFY, maxWidth = MAX_WIDTH_MESSAGE)
 {
-	new size = 0, lines = 1, i = 0, c;
+    new size = 0, lines = 1, i = 0, c;
+    new lastSpace = -1;       // posición del último espacio
+    new sizeAtLastSpace = 0;  // ancho acumulado hasta (incluyendo) ese espacio
 
-	while ((c = message[i]) != '\0')
-	{
-		// Si es un codigo de color o un salto de linea
-		if (c == '~' && message[i + 1] != '\0' && message[i + 2] == '~')
-		{
-			// Si es un salto de linea manual (~n~), se incrementa el contador de lineas
-			if (message[i + 1] == 'n')
-			{
-				lines++;
-				size = 0;
-			}
-			// En cualquier caso, se saltan los 3 caracteres del codigo
-			i += 3;
-			continue;
-		}
+    while ((c = message[i]) != '\0')
+    {
+        // Códigos ~X~
+        if (c == '~' && message[i + 1] != '\0' && message[i + 2] == '~')
+        {
+            if (message[i + 1] == 'n')
+            {
+                lines++;
+                size = 0;
+                lastSpace = -1;
+                sizeAtLastSpace = 0;
+            }
+            // (opcional) manejo de ~k~~KEY~ si lo necesitas
+            i += 3;
+            continue;
+        }
 
-		// Obtenemos el ancho del caracter (incluyendo espacios)
-		new charWidth = GetTextDrawCharacterWidth(c, font, proportional);
+        new charWidth = GetTextDrawCharacterWidth(c, font, proportional);
 
-		// Si el acumulado mas el ancho actual excede el maximo, se fuerza el salto de linea
-		if (size + charWidth > maxWidth)
-		{
-			lines++;
-			size = charWidth; // Iniciamos la nueva linea con el ancho del caracter actual
-		}
-		else
-		{
-			size += charWidth;
-		}
+        if (c == ' ')
+        {
+            lastSpace = i;
+            sizeAtLastSpace = size + charWidth;
+        }
 
-		i++;
-	}
+        if (size + charWidth > maxWidth)
+        {
+            // Hay un espacio anterior ? cortamos ahí (word-wrap real de SA-MP)
+            if (lastSpace != -1)
+            {
+                lines++;
+                // El tamaño de la nueva línea es lo que había después del espacio
+                size = size - sizeAtLastSpace + charWidth;
+                lastSpace = -1;
+                sizeAtLastSpace = 0;
+            }
+            else
+            {
+                // No hay espacio ? corte duro
+                lines++;
+                size = charWidth;
+            }
+        }
+        else
+        {
+            size += charWidth;
+        }
 
-	return lines;
+        i++;
+    }
+    return lines;
 }
 
 static stock TextDrawFixedLatinoText(const text[])
@@ -460,55 +485,75 @@ static stock TextDrawFixedLatinoText(const text[])
 	{
 		switch(text[i] & 0xFF)
 		{
-			case 0xE0: string[i] = 151;
-			case 0xE1: string[i] = 152;
-			case 0xE2: string[i] = 153;
-			case 0xE4: string[i] = 154;
-			case 0xC0: string[i] = 128;
-			case 0xC1: string[i] = 129;
-			case 0xC2: string[i] = 130;
-			case 0xC4: string[i] = 131;
-			case 0xE8: string[i] = 157;
-			case 0xE9: string[i] = 158;
-			case 0xEA: string[i] = 159;
-			case 0xEB: string[i] = 160;
-			case 0xC8: string[i] = 134;
-			case 0xC9: string[i] = 135;
-			case 0xCA: string[i] = 136;
-			case 0xCB: string[i] = 137;
-			case 0xEC: string[i] = 161;
-			case 0xED: string[i] = 162;
-			case 0xEE: string[i] = 163;
-			case 0xEF: string[i] = 164;
-			case 0xCC: string[i] = 138;
-			case 0xCD: string[i] = 139;
-			case 0xCE: string[i] = 140;
-			case 0xCF: string[i] = 141;
-			case 0xF2: string[i] = 165;
-			case 0xF3: string[i] = 166;
-			case 0xF4: string[i] = 167;
-			case 0xF6: string[i] = 168;
-			case 0xD2: string[i] = 142;
-			case 0xD3: string[i] = 143;
-			case 0xD4: string[i] = 144;
-			case 0xD6: string[i] = 145;
-			case 0xF9: string[i] = 169;
-			case 0xFA: string[i] = 170;
-			case 0xFB: string[i] = 171;
-			case 0xFC: string[i] = 172;
-			case 0xD9: string[i] = 146;
-			case 0xDA: string[i] = 147;
-			case 0xDB: string[i] = 148;
-			case 0xDC: string[i] = 149;
-			case 0xF1: string[i] = 174;
-			case 0xD1: string[i] = 173;
-			case 0xBF: string[i] = 175;
-			case 0xA1: string[i] = 64;
-			default: string[i] = text[i];
+			case '%':         string[i] = 37;
+			case '&':         string[i] = 38;
+			case '\xa1':      string[i] = 64;
+			case '\xb0':      string[i] = 124;
+			case '\xc0':      string[i] = 128;
+			case '\xc1':      string[i] = 129;
+			case '\xc2':      string[i] = 130;
+			case '\xc4',
+			     '\xc3':      string[i] = 131;
+			case '\xc7':      string[i] = 133;
+			case '\xc8':      string[i] = 134;
+			case '\xc9':      string[i] = 135;
+			case '\xca':      string[i] = 136;
+			case '\xcb':      string[i] = 137;
+			case '\xcc':      string[i] = 138;
+			case '\xcd':      string[i] = 139;
+			case '\xce':      string[i] = 140;
+			case '\xcf':      string[i] = 141;
+			case '\xd2':      string[i] = 142;
+			case '\xd3':      string[i] = 143;
+			case '\xd4':      string[i] = 144;
+			case '\xd6',
+			     '\xd5':      string[i] = 145;
+			case '\xd9':      string[i] = 146;
+			case '\xda':      string[i] = 147;
+			case '\xdb':      string[i] = 148;
+			case '\xdc':      string[i] = 149;
+			case '\xe0':      string[i] = 151;
+			case '\xe1':      string[i] = 152;
+			case '\xe2':      string[i] = 153;
+			case '\xe4',
+			     '\xe3':      string[i] = 154;
+			case '\xe7':      string[i] = 156;
+			case '\xe8':      string[i] = 157;
+			case '\xe9':      string[i] = 158;
+			case '\xea':      string[i] = 159;
+			case '\xeb':      string[i] = 160;
+			case '\xec':      string[i] = 161;
+			case '\xed':      string[i] = 162;
+			case '\xee':      string[i] = 163;
+			case '\xef':      string[i] = 164;
+			case '\xf2':      string[i] = 165;
+			case '\xf3':      string[i] = 166;
+			case '\xf4':      string[i] = 167;
+			case '\xf6',
+			     '\xf5':      string[i] = 168;
+			case '\xf9':      string[i] = 169;
+			case '\xfa':      string[i] = 170;
+			case '\xfb':      string[i] = 171;
+			case '\xfc':      string[i] = 172;
+			case '\xd1':      string[i] = 173;
+			case '\xf1':      string[i] = 174;
+			case '\xbf':      string[i] = 175;
+			case '`':         string[i] = 177;
+			default:          string[i] = text[i];
 		}
 	}
 	string[len] = EOS;
 	return string;
+}
+
+// Compare the final truncated, encoded text, not the raw input.
+static stock bool:NN_Change(dest[], capacity, const value[])
+{
+	new converted[MAX_LENGTH_MESSAGE];
+	strmid(converted, TextDrawFixedLatinoText(value), 0, capacity - 1, sizeof converted);
+	if(strlen(dest) == strlen(converted) && !strcmp(dest, converted)) return false;
+	strmid(dest, converted, 0, capacity - 1, capacity);
+	return true;
 }
 
 public OnPlayerConnect(playerid)
@@ -825,6 +870,16 @@ static stock Internal_CreateNotifyTD(playerid, index, index_textdraw, Float:stat
 	return true;
 }
 
+// Generation survives reconnects so a queued callback cannot expire a reused slot.
+static nnNotifyGeneration[MAX_PLAYERS][MAX_NORMAL_NOTIFY];
+forward NN_ExpireNotify(playerid, slot, generation);
+public NN_ExpireNotify(playerid, slot, generation)
+{
+	if(playerid < 0 || playerid >= MAX_PLAYERS || slot < 0 || slot >= MAX_NORMAL_NOTIFY) return 0;
+	if(nnNotifyGeneration[playerid][slot] != generation) return 0;
+	return DestroyNotifyByID(playerid, slot);
+}
+
 forward DestroyNotifyByID(playerid, notifyid);
 public DestroyNotifyByID(playerid, notifyid)
 {
@@ -925,7 +980,7 @@ stock ShowNotify(playerid, const Titulo[], const Mensaje[], Segundos, const Icon
 	strmid(nNotify::nNotifyTitle(playerid, notifyid), TextDrawFixedLatinoText(Titulo), 0, MAX_LENGTH_TITLE);
 	strmid(nNotify::nNotifyMsg(playerid, notifyid), TextDrawFixedLatinoText(Mensaje), 0, MAX_LENGTH_MESSAGE);
 	strmid(nNotify::nNotifyIcon(playerid, notifyid), TextDrawFixedLatinoText(Icon), 0, MAX_LENGTH_ICON);
-	nNotify::nNotifyLines(playerid, notifyid) = GetMessageLineCount(TextDrawFixedLatinoText(Mensaje));
+
 	nNotify::nNotifyActive(playerid, notifyid) = true;
 	nNotify::nNotifyOrder(playerid, notifyid) = g_NotifyOrderCounter[playerid]++;
 
@@ -935,13 +990,15 @@ stock ShowNotify(playerid, const Titulo[], const Mensaje[], Segundos, const Icon
 		strins(nNotify::nNotifyMsg(playerid, notifyid), string, 0, MAX_LENGTH_MESSAGE);
 	#endif
 
+	nNotify::nNotifyLines(playerid, notifyid) = GetMessageLineCount(nNotify::nNotifyMsg(playerid, notifyid));
 	g_NotifyCount[playerid]++;
 
 	// Recrear todas las notificaciones
 	Internal_UpdateAllNotifications(playerid);
 
 	// Programar auto-destruccion
-	nNotify::nNotifyTimerID(playerid, notifyid) = SetTimerEx("DestroyNotifyByID", Segundos, false, "dd", playerid, notifyid);
+	nnNotifyGeneration[playerid][notifyid]++;
+	nNotify::nNotifyTimerID(playerid, notifyid) = SetTimerEx("NN_ExpireNotify", Segundos, false, "iii", playerid, notifyid, nnNotifyGeneration[playerid][notifyid]);
 
 	return notifyid;
 }
@@ -1002,21 +1059,20 @@ stock HideAllNotifications(playerid)
 */
 stock UpdateNotifyText(playerid, notifyid, const newTitle[] = "", const newMessage[])
 {
-	if(notifyid < 0 || notifyid >= MAX_NORMAL_NOTIFY) return false;
+	if(playerid < 0 || playerid >= MAX_PLAYERS || notifyid < 0 || notifyid >= MAX_NORMAL_NOTIFY) return false;
 	if(!nNotify::nNotifyActive(playerid, notifyid)) return false;
-
-	// Actualizar titulo solo si se proporciona uno nuevo
-	if(strlen(newTitle) > 0)
+	new base = notifyid * MAX_TEXTDRAW_NOTIFY;
+	if(newTitle[0] && NN_Change(nNotify::nNotifyTitle(playerid, notifyid), MAX_LENGTH_TITLE, newTitle))
+		PlayerTextDrawSetString(playerid, NOTIFY_TEXTDRAW[playerid][base + 2], nNotify::nNotifyTitle(playerid, notifyid));
+	if(!NN_Change(nNotify::nNotifyMsg(playerid, notifyid), MAX_LENGTH_MESSAGE, newMessage)) return true;
+	new height = GetMessageLineCount(nNotify::nNotifyMsg(playerid, notifyid));
+	if(height == nNotify::nNotifyLines(playerid, notifyid))
+		PlayerTextDrawSetString(playerid, NOTIFY_TEXTDRAW[playerid][base + 3], nNotify::nNotifyMsg(playerid, notifyid));
+	else
 	{
-		strmid(nNotify::nNotifyTitle(playerid, notifyid), TextDrawFixedLatinoText(newTitle), 0, MAX_LENGTH_TITLE);
+		nNotify::nNotifyLines(playerid, notifyid) = height;
+		Internal_UpdateAllNotifications(playerid);
 	}
-
-	// Actualizar mensaje
-	strmid(nNotify::nNotifyMsg(playerid, notifyid), TextDrawFixedLatinoText(newMessage), 0, MAX_LENGTH_MESSAGE);
-	nNotify::nNotifyLines(playerid, notifyid) = GetMessageLineCount(TextDrawFixedLatinoText(newMessage));
-
-	Internal_UpdateAllNotifications(playerid);
-
 	return true;
 }
 
@@ -1195,6 +1251,16 @@ static stock Internal_CreateNotifySupplyTD(playerid, index, index_textdraw, Floa
 	return true;
 }
 
+// Generation survives reconnects so a queued callback cannot expire a reused slot.
+static nnSupplyGeneration[MAX_PLAYERS][MAX_NOTIFY_SUPPLIES];
+forward NN_ExpireSupply(playerid, slot, generation);
+public NN_ExpireSupply(playerid, slot, generation)
+{
+	if(playerid < 0 || playerid >= MAX_PLAYERS || slot < 0 || slot >= MAX_NOTIFY_SUPPLIES) return 0;
+	if(nnSupplyGeneration[playerid][slot] != generation) return 0;
+	return DestroyNotifySuppliesByID(playerid, slot);
+}
+
 forward DestroyNotifySuppliesByID(playerid, supplyid);
 public DestroyNotifySuppliesByID(playerid, supplyid)
 {
@@ -1282,7 +1348,7 @@ stock ShowNotifySupplies(playerid, const Mensaje[], Segundos, sound = 0)
 	if(supplyid == -1) return -1;
 
 	strmid(nSupply::nSupplyMsg(playerid, supplyid), TextDrawFixedLatinoText(Mensaje), 0, MAX_LENGTH_MESSAGE);
-	nSupply::nSupplyLines(playerid, supplyid) = GetMessageLineCount(TextDrawFixedLatinoText(Mensaje));
+
 	nSupply::nSupplyActive(playerid, supplyid) = true;
 	nSupply::nSupplyOrder(playerid, supplyid) = g_SupplyOrderCounter[playerid]++;
 
@@ -1292,13 +1358,15 @@ stock ShowNotifySupplies(playerid, const Mensaje[], Segundos, sound = 0)
 		strins(nSupply::nSupplyMsg(playerid, supplyid), string, 0, MAX_LENGTH_MESSAGE);
 	#endif
 
+	nSupply::nSupplyLines(playerid, supplyid) = GetMessageLineCount(nSupply::nSupplyMsg(playerid, supplyid));
 	g_SupplyCount[playerid]++;
 
 	Internal_UpdateAllSupplies(playerid);
 
-	nSupply::nSupplyTimerID(playerid, supplyid) = SetTimerEx("DestroyNotifySuppliesByID", Segundos, false, "dd", playerid, supplyid);
+	nnSupplyGeneration[playerid][supplyid]++;
+	nSupply::nSupplyTimerID(playerid, supplyid) = SetTimerEx("NN_ExpireSupply", Segundos, false, "iii", playerid, supplyid, nnSupplyGeneration[playerid][supplyid]);
 
-	if(sound != 0) PlayerPlaySound(playerid, sound, 0.0, 0.0, 0.0);
+	if(sound != 0) NOTIFY_PLAY_SOUND(playerid, sound, 0.0, 0.0, 0.0);
 
 	return supplyid;
 }
@@ -1375,14 +1443,17 @@ stock HideAllSupplies(playerid)
 */
 stock UpdateSupplyText(playerid, supplyid, const newText[])
 {
-	if(supplyid < 0 || supplyid >= MAX_NOTIFY_SUPPLIES) return false;
+	if(playerid < 0 || playerid >= MAX_PLAYERS || supplyid < 0 || supplyid >= MAX_NOTIFY_SUPPLIES) return false;
 	if(!nSupply::nSupplyActive(playerid, supplyid)) return false;
-
-	strmid(nSupply::nSupplyMsg(playerid, supplyid), TextDrawFixedLatinoText(newText), 0, MAX_LENGTH_MESSAGE);
-	nSupply::nSupplyLines(playerid, supplyid) = GetMessageLineCount(TextDrawFixedLatinoText(newText));
-
-	Internal_UpdateAllSupplies(playerid);
-
+	if(!NN_Change(nSupply::nSupplyMsg(playerid, supplyid), MAX_LENGTH_MESSAGE, newText)) return true;
+	new height = GetMessageLineCount(nSupply::nSupplyMsg(playerid, supplyid));
+	if(height == nSupply::nSupplyLines(playerid, supplyid))
+		PlayerTextDrawSetString(playerid, SUPPLY_TEXTDRAW[playerid][supplyid], nSupply::nSupplyMsg(playerid, supplyid));
+	else
+	{
+		nSupply::nSupplyLines(playerid, supplyid) = height;
+		Internal_UpdateAllSupplies(playerid);
+	}
 	return true;
 }
 
@@ -1550,6 +1621,16 @@ static stock Internal_CreateNotifyAdsTD(playerid, index, index_textdraw, Float:p
 	return true;
 }
 
+// Generation survives reconnects so a queued callback cannot expire a reused slot.
+static nnAdsGeneration[MAX_PLAYERS][MAX_NOTIFY_ADS];
+forward NN_ExpireAds(playerid, slot, generation);
+public NN_ExpireAds(playerid, slot, generation)
+{
+	if(playerid < 0 || playerid >= MAX_PLAYERS || slot < 0 || slot >= MAX_NOTIFY_ADS) return 0;
+	if(nnAdsGeneration[playerid][slot] != generation) return 0;
+	return DestroyNotifyADSByID(playerid, slot);
+}
+
 forward DestroyNotifyADSByID(playerid, adsid);
 public DestroyNotifyADSByID(playerid, adsid)
 {
@@ -1637,7 +1718,7 @@ stock ShowNotifyADS(playerid, const Mensaje[], Segundos, sound = 0)
 	if(adsid == -1) return -1;
 
 	strmid(nAds::nAdsMsg(playerid, adsid), TextDrawFixedLatinoText(Mensaje), 0, MAX_LENGTH_MESSAGE);
-	nAds::nAdsLines(playerid, adsid) = GetMessageLineCount(TextDrawFixedLatinoText(Mensaje));
+
 	nAds::nAdsActive(playerid, adsid) = true;
 	nAds::nAdsOrder(playerid, adsid) = g_AdsOrderCounter[playerid]++;
 
@@ -1647,13 +1728,15 @@ stock ShowNotifyADS(playerid, const Mensaje[], Segundos, sound = 0)
 		strins(nAds::nAdsMsg(playerid, adsid), string, 0, MAX_LENGTH_MESSAGE);
 	#endif
 
+	nAds::nAdsLines(playerid, adsid) = GetMessageLineCount(nAds::nAdsMsg(playerid, adsid));
 	g_AdsCount[playerid]++;
 
 	Internal_UpdateAllAds(playerid);
 
-	nAds::nAdsTimerID(playerid, adsid) = SetTimerEx("DestroyNotifyADSByID", Segundos, false, "dd", playerid, adsid);
+	nnAdsGeneration[playerid][adsid]++;
+	nAds::nAdsTimerID(playerid, adsid) = SetTimerEx("NN_ExpireAds", Segundos, false, "iii", playerid, adsid, nnAdsGeneration[playerid][adsid]);
 
-	if(sound != 0) PlayerPlaySound(playerid, sound, 0.0, 0.0, 0.0);
+	if(sound != 0) NOTIFY_PLAY_SOUND(playerid, sound, 0.0, 0.0, 0.0);
 
 	return adsid;
 }
@@ -1730,14 +1813,17 @@ stock HideAllAds(playerid)
 */
 stock UpdateAdsText(playerid, adsid, const newText[])
 {
-	if(adsid < 0 || adsid >= MAX_NOTIFY_ADS) return false;
+	if(playerid < 0 || playerid >= MAX_PLAYERS || adsid < 0 || adsid >= MAX_NOTIFY_ADS) return false;
 	if(!nAds::nAdsActive(playerid, adsid)) return false;
-
-	strmid(nAds::nAdsMsg(playerid, adsid), TextDrawFixedLatinoText(newText), 0, MAX_LENGTH_MESSAGE);
-	nAds::nAdsLines(playerid, adsid) = GetMessageLineCount(TextDrawFixedLatinoText(newText));
-
-	Internal_UpdateAllAds(playerid);
-
+	if(!NN_Change(nAds::nAdsMsg(playerid, adsid), MAX_LENGTH_MESSAGE, newText)) return true;
+	new height = GetMessageLineCount(nAds::nAdsMsg(playerid, adsid));
+	if(height == nAds::nAdsLines(playerid, adsid))
+		PlayerTextDrawSetString(playerid, ADS_TEXTDRAW[playerid][adsid], nAds::nAdsMsg(playerid, adsid));
+	else
+	{
+		nAds::nAdsLines(playerid, adsid) = height;
+		Internal_UpdateAllAds(playerid);
+	}
 	return true;
 }
 
@@ -1913,6 +1999,16 @@ static stock Internal_CreateMessageTD(playerid, index, index_textdraw, Float:pos
 	return true;
 }
 
+// Generation survives reconnects so a queued callback cannot expire a reused slot.
+static nnMessageGeneration[MAX_PLAYERS][MAX_NOTIFY_MESSAGES];
+forward NN_ExpireMessage(playerid, slot, generation);
+public NN_ExpireMessage(playerid, slot, generation)
+{
+	if(playerid < 0 || playerid >= MAX_PLAYERS || slot < 0 || slot >= MAX_NOTIFY_MESSAGES) return 0;
+	if(nnMessageGeneration[playerid][slot] != generation) return 0;
+	return DestroyMessageByID(playerid, slot);
+}
+
 forward DestroyMessageByID(playerid, messageid);
 public DestroyMessageByID(playerid, messageid)
 {
@@ -2009,7 +2105,7 @@ stock ShowMessage(playerid, const Mensaje[], Segundos = 3000, sound = 0, font = 
 	if(messageid == -1) return -1;
 
 	strmid(nMessage::nMessageMsg(playerid, messageid), TextDrawFixedLatinoText(Mensaje), 0, MAX_LENGTH_MESSAGE);
-	nMessage::nMessageLines(playerid, messageid) = GetMessageLineCount(TextDrawFixedLatinoText(Mensaje));
+
 	nMessage::nMessageActive(playerid, messageid) = true;
 	nMessage::nMessageOrder(playerid, messageid) = g_MessageOrderCounter[playerid]++;
 	nMessage::nMessageFont(playerid, messageid) = font;
@@ -2022,13 +2118,15 @@ stock ShowMessage(playerid, const Mensaje[], Segundos = 3000, sound = 0, font = 
 		strins(nMessage::nMessageMsg(playerid, messageid), string, 0, MAX_LENGTH_MESSAGE);
 	#endif
 
+	nMessage::nMessageLines(playerid, messageid) = GetMessageLineCount(nMessage::nMessageMsg(playerid, messageid));
 	g_MessageCount[playerid]++;
 
 	Internal_UpdateAllMessages(playerid);
 
-	nMessage::nMessageTimerID(playerid, messageid) = SetTimerEx("DestroyMessageByID", Segundos, false, "dd", playerid, messageid);
+	nnMessageGeneration[playerid][messageid]++;
+	nMessage::nMessageTimerID(playerid, messageid) = SetTimerEx("NN_ExpireMessage", Segundos, false, "iii", playerid, messageid, nnMessageGeneration[playerid][messageid]);
 
-	if(sound != 0) PlayerPlaySound(playerid, sound, 0.0, 0.0, 0.0);
+	if(sound != 0) NOTIFY_PLAY_SOUND(playerid, sound, 0.0, 0.0, 0.0);
 
 	return messageid;
 }
@@ -2076,14 +2174,17 @@ stock HideAllMessages(playerid)
 */
 stock UpdateMessageText(playerid, messageid, const newText[])
 {
-	if(messageid < 0 || messageid >= MAX_NOTIFY_MESSAGES) return false;
+	if(playerid < 0 || playerid >= MAX_PLAYERS || messageid < 0 || messageid >= MAX_NOTIFY_MESSAGES) return false;
 	if(!nMessage::nMessageActive(playerid, messageid)) return false;
-
-	strmid(nMessage::nMessageMsg(playerid, messageid), TextDrawFixedLatinoText(newText), 0, MAX_LENGTH_MESSAGE);
-	nMessage::nMessageLines(playerid, messageid) = GetMessageLineCount(TextDrawFixedLatinoText(newText));
-
-	Internal_UpdateAllMessages(playerid);
-
+	if(!NN_Change(nMessage::nMessageMsg(playerid, messageid), MAX_LENGTH_MESSAGE, newText)) return true;
+	new height = GetMessageLineCount(nMessage::nMessageMsg(playerid, messageid));
+	if(height == nMessage::nMessageLines(playerid, messageid))
+		PlayerTextDrawSetString(playerid, MESSAGE_TEXTDRAW[playerid][messageid], nMessage::nMessageMsg(playerid, messageid));
+	else
+	{
+		nMessage::nMessageLines(playerid, messageid) = height;
+		Internal_UpdateAllMessages(playerid);
+	}
 	return true;
 }
 
@@ -2262,6 +2363,16 @@ static stock Internal_CreateLowMessageTD(playerid, index, index_textdraw, Float:
 	return true;
 }
 
+// Generation survives reconnects so a queued callback cannot expire a reused slot.
+static nnLowMessageGeneration[MAX_PLAYERS][MAX_NOTIFY_LOW_MESSAGES];
+forward NN_ExpireLowMessage(playerid, slot, generation);
+public NN_ExpireLowMessage(playerid, slot, generation)
+{
+	if(playerid < 0 || playerid >= MAX_PLAYERS || slot < 0 || slot >= MAX_NOTIFY_LOW_MESSAGES) return 0;
+	if(nnLowMessageGeneration[playerid][slot] != generation) return 0;
+	return DestroyLowMessageByID(playerid, slot);
+}
+
 forward DestroyLowMessageByID(playerid, lowmessageid);
 public DestroyLowMessageByID(playerid, lowmessageid)
 {
@@ -2358,7 +2469,7 @@ stock ShowLowMessage(playerid, const Mensaje[], Segundos = 3000, sound = 0, font
 	if(lowmessageid == -1) return -1;
 
 	strmid(nLowMessage::nLowMessageMsg(playerid, lowmessageid), TextDrawFixedLatinoText(Mensaje), 0, MAX_LENGTH_MESSAGE);
-	nLowMessage::nLowMessageLines(playerid, lowmessageid) = GetMessageLineCount(TextDrawFixedLatinoText(Mensaje));
+
 	nLowMessage::nLowMessageActive(playerid, lowmessageid) = true;
 	nLowMessage::nLowMessageOrder(playerid, lowmessageid) = g_LowMessageOrderCounter[playerid]++;
 	nLowMessage::nLowMessageFont(playerid, lowmessageid) = font;
@@ -2371,13 +2482,15 @@ stock ShowLowMessage(playerid, const Mensaje[], Segundos = 3000, sound = 0, font
 		strins(nLowMessage::nLowMessageMsg(playerid, lowmessageid), string, 0, MAX_LENGTH_MESSAGE);
 	#endif
 
+	nLowMessage::nLowMessageLines(playerid, lowmessageid) = GetMessageLineCount(nLowMessage::nLowMessageMsg(playerid, lowmessageid));
 	g_LowMessageCount[playerid]++;
 
 	Internal_UpdateAllLowMessages(playerid);
 
-	nLowMessage::nLowMessageTimerID(playerid, lowmessageid) = SetTimerEx("DestroyLowMessageByID", Segundos, false, "dd", playerid, lowmessageid);
+	nnLowMessageGeneration[playerid][lowmessageid]++;
+	nLowMessage::nLowMessageTimerID(playerid, lowmessageid) = SetTimerEx("NN_ExpireLowMessage", Segundos, false, "iii", playerid, lowmessageid, nnLowMessageGeneration[playerid][lowmessageid]);
 
-	if(sound != 0) PlayerPlaySound(playerid, sound, 0.0, 0.0, 0.0);
+	if(sound != 0) NOTIFY_PLAY_SOUND(playerid, sound, 0.0, 0.0, 0.0);
 
 	return lowmessageid;
 }
@@ -2454,14 +2567,17 @@ stock HideAllLowMessages(playerid)
 */
 stock UpdateLowMessageText(playerid, lowmessageid, const newText[])
 {
-	if(lowmessageid < 0 || lowmessageid >= MAX_NOTIFY_LOW_MESSAGES) return false;
+	if(playerid < 0 || playerid >= MAX_PLAYERS || lowmessageid < 0 || lowmessageid >= MAX_NOTIFY_LOW_MESSAGES) return false;
 	if(!nLowMessage::nLowMessageActive(playerid, lowmessageid)) return false;
-
-	strmid(nLowMessage::nLowMessageMsg(playerid, lowmessageid), TextDrawFixedLatinoText(newText), 0, MAX_LENGTH_MESSAGE);
-	nLowMessage::nLowMessageLines(playerid, lowmessageid) = GetMessageLineCount(TextDrawFixedLatinoText(newText));
-
-	Internal_UpdateAllLowMessages(playerid);
-
+	if(!NN_Change(nLowMessage::nLowMessageMsg(playerid, lowmessageid), MAX_LENGTH_MESSAGE, newText)) return true;
+	new height = GetMessageLineCount(nLowMessage::nLowMessageMsg(playerid, lowmessageid));
+	if(height == nLowMessage::nLowMessageLines(playerid, lowmessageid))
+		PlayerTextDrawSetString(playerid, LOW_MESSAGE_TEXTDRAW[playerid][lowmessageid], nLowMessage::nLowMessageMsg(playerid, lowmessageid));
+	else
+	{
+		nLowMessage::nLowMessageLines(playerid, lowmessageid) = height;
+		Internal_UpdateAllLowMessages(playerid);
+	}
 	return true;
 }
 
